@@ -62,6 +62,23 @@ class _VehicleDetailPageState extends State<VehicleDetailPage>
                     final res = await a.onTap!.call();
                     if (!mounted) return;
                     if (res == true) {
+                      // tenta atualizar os VMs das abas e do resumo (se presentes)
+                      try {
+                        context.read<VehicleSummaryVM>().fetch();
+                      } catch (_) {}
+                      try {
+                        context.read<MaintenanceListVM>().fetch();
+                      } catch (_) {}
+                      try {
+                        context.read<RefuelListVM>().fetch();
+                      } catch (_) {}
+                      try {
+                        context.read<ExpenseListVM>().fetch();
+                      } catch (_) {}
+                      try {
+                        context.read<DocumentListVM>().fetch();
+                      } catch (_) {}
+
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(content: Text('${a.label} concluído')),
                       );
@@ -110,8 +127,13 @@ class _VehicleDetailPageState extends State<VehicleDetailPage>
             Icons.speed,
             'Atualizar km atual',
             onTap: () async {
-              // placeholder simples por enquanto
-              final controller = TextEditingController();
+              final repo = ctx.read<VehicleRepository>();
+              final detail = ctx.read<VehicleDetailVM>();
+              final current = detail.vehicle?.currentKm ?? 0;
+
+              final controller = TextEditingController(
+                text: current > 0 ? '$current' : '',
+              );
               final ok = await showDialog<bool>(
                 context: ctx,
                 builder:
@@ -134,7 +156,27 @@ class _VehicleDetailPageState extends State<VehicleDetailPage>
                       ],
                     ),
               );
-              return ok == true;
+              if (ok != true) return false;
+
+              final newKm = int.tryParse(controller.text) ?? current;
+              if (newKm <= current) {
+                ScaffoldMessenger.of(ctx).showSnackBar(
+                  const SnackBar(
+                    content: Text('Informe um KM maior que o atual'),
+                  ),
+                );
+                return false;
+              }
+
+              await repo.updateKm(widget.id, newKm);
+
+              // refresh detalhe + resumo
+              await detail.load(widget.id);
+              try {
+                await ctx.read<VehicleSummaryVM>().fetch();
+              } catch (_) {}
+
+              return true;
             },
           ),
         ];
@@ -297,15 +339,21 @@ class _ActionItem {
 
 class _ResumoTab extends StatelessWidget {
   final String vId;
+
   const _ResumoTab({required this.vId});
 
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<VehicleSummaryVM>();
+    final sum = context.watch<VehicleSummaryVM>();
+    final detail = context.watch<VehicleDetailVM>();
+    final v = detail.vehicle;
     final text = Theme.of(context).textTheme;
 
-    if (vm.loading) return const Center(child: CircularProgressIndicator());
-    if (vm.error != null) return Center(child: Text(vm.error!));
+    if (sum.loading || detail.loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (sum.error != null) return Center(child: Text(sum.error!));
+    if (detail.error != null) return Center(child: Text(detail.error!));
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -316,12 +364,23 @@ class _ResumoTab extends StatelessWidget {
           spacing: 12,
           runSpacing: 12,
           children: [
-            _KpiCard(title: 'Manutenções', value: '${vm.maintCount}'),
-            _KpiCard(title: 'Abastecimentos', value: '${vm.refuelCount}'),
-            _KpiCard(title: 'Docs a vencer (30d)', value: '${vm.docToExpire}'),
+            _KpiCard(
+              title: 'KM atual',
+              value: v != null ? '${v.currentKm} km' : '—',
+            ),
+            _KpiCard(title: 'Manutenções', value: '${sum.maintCount}'),
+            _KpiCard(title: 'Abastecimentos', value: '${sum.refuelCount}'),
+            _KpiCard(title: 'Docs a vencer (30d)', value: '${sum.docToExpire}'),
             _KpiCard(
               title: 'Gasto no mês',
-              value: 'R\$ ${vm.monthSpend.toStringAsFixed(2)}',
+              value: 'R\$ ${sum.monthSpend.toStringAsFixed(2)}',
+            ),
+            _KpiCard(
+              title: 'Consumo médio',
+              value:
+                  sum.avgKmPerL > 0
+                      ? '${sum.avgKmPerL.toStringAsFixed(2)} km/L'
+                      : '—',
             ),
           ],
         ),

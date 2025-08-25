@@ -6,4 +6,7 @@ abstract class VehicleRepository {
   Future<void> add(Vehicle v);
   Future<void> update(Vehicle v);
   Future<void> delete(String id);
+
+  // NOVO:
+  Future<void> updateKm(String id, int km);
 }

@@ -16,6 +16,7 @@ class VehicleFormPage extends StatefulWidget {
 class _VehicleFormPageState extends State<VehicleFormPage> {
   final _formKey = GlobalKey<FormState>();
 
+  final _kmCtrl = TextEditingController();
   final _nameCtrl = TextEditingController();
   final _brandCtrl = TextEditingController();
   final _modelCtrl = TextEditingController();
@@ -38,6 +39,7 @@ class _VehicleFormPageState extends State<VehicleFormPage> {
     _modelCtrl.dispose();
     _yearCtrl.dispose();
     _plateCtrl.dispose();
+    _kmCtrl.dispose();
     super.dispose();
   }
 
@@ -50,6 +52,13 @@ class _VehicleFormPageState extends State<VehicleFormPage> {
     if (n == null || n < 1950 || n > DateTime.now().year + 1) {
       return 'Ano inválido';
     }
+    return null;
+  }
+
+  String? _validKm(String? v) {
+    if (v == null || v.isEmpty) return 'Obrigatório';
+    final n = int.tryParse(v);
+    if (n == null || n < 0) return 'KM inválido';
     return null;
   }
 
@@ -74,6 +83,7 @@ class _VehicleFormPageState extends State<VehicleFormPage> {
         model: _modelCtrl.text.trim(),
         year: int.parse(_yearCtrl.text),
         plate: _plateCtrl.text.toUpperCase(),
+        currentKm: int.parse(_kmCtrl.text),
       );
       await repo.add(v);
       if (!mounted) return;
@@ -133,6 +143,13 @@ class _VehicleFormPageState extends State<VehicleFormPage> {
                 validator: _validYear,
               ),
               const SizedBox(height: 12),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _kmCtrl,
+                decoration: const InputDecoration(labelText: 'KM atual'),
+                keyboardType: TextInputType.number,
+                validator: _validKm,
+              ),
               TextFormField(
                 controller: _plateCtrl,
                 decoration: const InputDecoration(

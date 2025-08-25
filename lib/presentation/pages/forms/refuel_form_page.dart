@@ -1,8 +1,12 @@
+import 'package:brasil_fields/brasil_fields.dart';
 import 'package:flutter/material.dart';
-import 'package:meus_carros/domain/entities/refuel.dart';
-import 'package:meus_carros/domain/repositories/refuel_repository.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
+
+import '../../../domain/entities/refuel.dart';
+import '../../../domain/repositories/refuel_repository.dart';
+import '../../../domain/repositories/vehicle_repository.dart';
 
 class RefuelFormPage extends StatefulWidget {
   final String vehicleId;
@@ -21,7 +25,20 @@ class _RefuelFormPageState extends State<RefuelFormPage> {
   final _fuelCtrl = TextEditingController(text: 'Gasolina');
   final _stationCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
+
   bool _saving = false;
+  int? _currentKm; // KM atual do veículo (para exibir/validar)
+
+  @override
+  void initState() {
+    super.initState();
+    // Carrega o KM atual do veículo para validar/exibir no topo do form
+    Future.microtask(() async {
+      final vRepo = context.read<VehicleRepository>();
+      final v = await vRepo.getById(widget.vehicleId);
+      if (mounted) setState(() => _currentKm = v?.currentKm);
+    });
+  }
 
   @override
   void dispose() {
@@ -54,23 +71,74 @@ class _RefuelFormPageState extends State<RefuelFormPage> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
+
+    // Parse seguro (troca vírgula por ponto para doubles)
+    final parsedKm = int.tryParse(_kmCtrl.text);
+    final parsedLiters = double.tryParse(_litersCtrl.text.replaceAll(',', '.'));
+    final parsedTotal = UtilBrasilFields.converterMoedaParaDouble(
+      _totalCtrl.text,
+    );
+
+    if (parsedKm == null || parsedKm < 0) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('KM inválido')));
+      return;
+    }
+    if (parsedLiters == null || parsedLiters <= 0) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Litros inválidos')));
+      return;
+    }
+    if (parsedTotal == null || parsedTotal <= 0) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Valor total inválido')));
+      return;
+    }
+
+    // Valida contra o KM atual do veículo (se conhecido)
+    final curKm = _currentKm ?? 0;
+    if (parsedKm < curKm) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'KM do abastecimento ($parsedKm) não pode ser menor que o KM atual ($curKm)',
+          ),
+        ),
+      );
+      return;
+    }
+
     setState(() => _saving = true);
     try {
-      final repo = context.read<RefuelRepository>();
+      final refuelRepo = context.read<RefuelRepository>();
+      final vehicleRepo = context.read<VehicleRepository>();
+
+      // 1) Salva o abastecimento
       final r = Refuel(
         id: const Uuid().v4(),
         vehicleId: widget.vehicleId,
         date: DateTime.parse(_dateCtrl.text),
-        km: int.parse(_kmCtrl.text),
-        liters: double.parse(_litersCtrl.text.replaceAll(',', '.')),
-        total: double.parse(_totalCtrl.text.replaceAll(',', '.')),
+        km: parsedKm,
+        liters: parsedLiters,
+        total: parsedTotal,
         fuel: _fuelCtrl.text.trim(),
         station: _stationCtrl.text.trim(),
         notes: _notesCtrl.text.trim(),
       );
-      await repo.add(r);
+      await refuelRepo.add(r);
+
+      // 2) Se o KM informado > KM atual, atualiza o veículo
+      if (parsedKm > curKm) {
+        await vehicleRepo.updateKm(widget.vehicleId, parsedKm);
+      }
+
       if (!mounted) return;
-      Navigator.of(context).pop(true);
+      Navigator.of(
+        context,
+      ).pop(true); // retorna true (telas/VMs já fazem refresh)
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -78,6 +146,8 @@ class _RefuelFormPageState extends State<RefuelFormPage> {
 
   @override
   Widget build(BuildContext context) {
+    final kmInfo = _currentKm == null ? 'carregando…' : '${_currentKm} km';
+
     return Scaffold(
       appBar: AppBar(title: const Text('Novo abastecimento')),
       body: Form(
@@ -86,7 +156,7 @@ class _RefuelFormPageState extends State<RefuelFormPage> {
           padding: const EdgeInsets.all(16),
           children: [
             Text(
-              'Veículo: #${widget.vehicleId}',
+              'Veículo: #${widget.vehicleId} • KM atual: $kmInfo',
               style: Theme.of(context).textTheme.labelMedium,
             ),
             const SizedBox(height: 12),
@@ -114,7 +184,13 @@ class _RefuelFormPageState extends State<RefuelFormPage> {
             const SizedBox(height: 12),
             TextFormField(
               controller: _totalCtrl,
-              keyboardType: TextInputType.number,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                RealInputFormatter(moeda: true),
+              ],
               decoration: const InputDecoration(labelText: 'Valor total (R\$)'),
               validator: _req,
             ),

@@ -12,6 +12,7 @@ class VehicleRepositoryImpl implements VehicleRepository {
       model: 'EX',
       year: 2015,
       plate: 'QWE-1234',
+      currentKm: 120000,
     ),
     const Vehicle(
       id: '2',
@@ -20,12 +21,13 @@ class VehicleRepositoryImpl implements VehicleRepository {
       model: 'Way',
       year: 2012,
       plate: 'ABC-9876',
+      currentKm: 89000,
     ),
   ];
 
   @override
   Future<List<Vehicle>> list() async {
-    await Future.delayed(const Duration(milliseconds: 300)); // simula I/O
+    await Future.delayed(const Duration(milliseconds: 300));
     return List.unmodifiable(_db);
   }
 
@@ -52,5 +54,15 @@ class VehicleRepositoryImpl implements VehicleRepository {
   Future<void> delete(String id) async {
     await Future.delayed(const Duration(milliseconds: 200));
     _db.removeWhere((x) => x.id == id);
+  }
+
+  @override
+  Future<void> updateKm(String id, int km) async {
+    await Future.delayed(const Duration(milliseconds: 150));
+    final idx = _db.indexWhere((x) => x.id == id);
+    if (idx >= 0) {
+      final cur = _db[idx];
+      _db[idx] = cur.copyWith(currentKm: km);
+    }
   }
 }

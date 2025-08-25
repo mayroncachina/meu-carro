@@ -49,8 +49,9 @@ class VehicleListPage extends StatelessWidget {
                 child: ListTile(
                   title: Text(v.name),
                   subtitle: Text(
-                    '${v.brand} ${v.model} • ${v.year} • ${v.plate}',
+                    '${v.brand} ${v.model} • ${v.year} • ${v.plate} • ${v.currentKm} km',
                   ),
+
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => context.go('/vehicle/${v.id}'),
                 ),

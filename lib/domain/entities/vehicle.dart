@@ -1,10 +1,11 @@
 class Vehicle {
   final String id;
-  final String name; // apelido (ex.: "Civic do dia a dia")
+  final String name; // apelido
   final String brand; // marca
   final String model; // modelo
   final int year; // ano
   final String plate; // placa
+  final int currentKm; // KM atual
 
   const Vehicle({
     required this.id,
@@ -13,6 +14,7 @@ class Vehicle {
     required this.model,
     required this.year,
     required this.plate,
+    required this.currentKm,
   });
 
   Vehicle copyWith({
@@ -22,6 +24,7 @@ class Vehicle {
     String? model,
     int? year,
     String? plate,
+    int? currentKm,
   }) {
     return Vehicle(
       id: id ?? this.id,
@@ -30,6 +33,7 @@ class Vehicle {
       model: model ?? this.model,
       year: year ?? this.year,
       plate: plate ?? this.plate,
+      currentKm: currentKm ?? this.currentKm,
     );
   }
 }

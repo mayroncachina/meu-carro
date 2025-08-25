@@ -1,4 +1,6 @@
+import 'package:brasil_fields/brasil_fields.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:meus_carros/domain/entities/expense.dart';
 import 'package:meus_carros/domain/repositories/expense_repository.dart';
 import 'package:provider/provider.dart';
@@ -58,7 +60,7 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
         vehicleId: widget.vehicleId,
         category: _categoryCtrl.text.trim(),
         date: DateTime.parse(_dateCtrl.text),
-        value: double.parse(_valueCtrl.text.replaceAll(',', '.')),
+        value: UtilBrasilFields.converterMoedaParaDouble(_valueCtrl.text),
         status: _statusCtrl.text.trim(),
         notes: _notesCtrl.text.trim(),
       );
@@ -102,7 +104,13 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
             const SizedBox(height: 12),
             TextFormField(
               controller: _valueCtrl,
-              keyboardType: TextInputType.number,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                RealInputFormatter(moeda: true),
+              ],
               decoration: const InputDecoration(labelText: 'Valor (R\$)'),
               validator: _req,
             ),

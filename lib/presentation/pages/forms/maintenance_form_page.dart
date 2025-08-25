@@ -1,4 +1,6 @@
+import 'package:brasil_fields/brasil_fields.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:meus_carros/domain/entities/maintenance.dart';
 import 'package:meus_carros/domain/repositories/maintenance_repository.dart';
 import 'package:provider/provider.dart';
@@ -61,7 +63,7 @@ class _MaintenanceFormPageState extends State<MaintenanceFormPage> {
         type: _typeCtrl.text.trim(),
         date: DateTime.parse(_dateCtrl.text),
         km: int.parse(_kmCtrl.text),
-        cost: double.parse(_costCtrl.text.replaceAll(',', '.')),
+        cost: UtilBrasilFields.converterMoedaParaDouble(_costCtrl.text),
         shop: _shopCtrl.text.trim(),
         notes: _notesCtrl.text.trim(),
       );
@@ -112,7 +114,13 @@ class _MaintenanceFormPageState extends State<MaintenanceFormPage> {
             const SizedBox(height: 12),
             TextFormField(
               controller: _costCtrl,
-              keyboardType: TextInputType.number,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                RealInputFormatter(moeda: true), // 1.234,56
+              ],
               decoration: const InputDecoration(labelText: 'Custo (R\$)'),
               validator: _req,
             ),
